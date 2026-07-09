@@ -10,8 +10,9 @@ const EMAIL_KEYWORDS = ['task', 'issue', 'action item', 'follow up', 'follow-up'
 const TEAMS_KEYWORDS = ['please do', 'can you', 'action', 'need by', 'follow up', 'deadline'];
 
 // naive "AI" extraction of a possible new client / module mention
-const CLIENT_RE = /new client[:\s]+([A-Z][\w& ]{2,40})/i;
-const MODULE_RE = /module[:\s]+([A-Z][\w& ]{2,40})/i;
+// capture capitalized name sequences only, so trailing prose ("with module …") is not swallowed
+const CLIENT_RE = /[Nn]ew [Cc]lient[:\s]+([A-Z][\w&]*(?: [A-Z][\w&]*)*)/;
+const MODULE_RE = /[Mm]odule[:\s]+([A-Z][\w&]*(?: [A-Z][\w&]*)*)/;
 const DUE_RE = /(?:need by|due by|deadline[:\s]+|by )(\w+day|\d{4}-\d{2}-\d{2})/i;
 
 @Injectable()
