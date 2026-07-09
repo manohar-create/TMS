@@ -1,0 +1,587 @@
+// TaskFlow — Enterprise Centralized Task Management System
+// PostgreSQL schema (see docs/ERD.md for the entity-relationship diagram)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Enums ───────────────────────────
+
+enum Role {
+  SUPER_ADMIN
+  MANAGER
+  TEAM_LEAD
+  EMPLOYEE
+}
+
+enum UserStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+  INACTIVE
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  ON_HOLD
+  DELAYED
+  COMPLETED
+  CANCELLED
+}
+
+enum ProjectPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum EntityStatus {
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskStatus {
+  NEW
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  WAITING
+  BLOCKED
+  COMPLETED
+  CLOSED
+  REJECTED
+  CANCELLED
+}
+
+enum TaskPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum TaskSource {
+  MANUAL
+  PROJECT
+  EMAIL
+  TEAMS
+  EXCEL_IMPORT
+  API
+  RECURRING
+  TEMPLATE
+}
+
+enum TaskType {
+  TASK
+  BUG
+  FEATURE
+  IMPROVEMENT
+  MEETING
+  MILESTONE
+  DELIVERABLE
+}
+
+enum RecurrenceRule {
+  NONE
+  DAILY
+  WEEKLY
+  BIWEEKLY
+  MONTHLY
+  QUARTERLY
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  COMMENT_ADDED
+  DUE_TOMORROW
+  TASK_COMPLETED
+  APPROVAL_REQUIRED
+  TASK_OVERDUE
+  PROJECT_UPDATED
+  MENTION
+  INVITATION
+  SYSTEM
+}
+
+enum SuggestionSource {
+  EMAIL
+  TEAMS
+}
+
+enum SuggestionStatus {
+  PENDING
+  ACCEPTED
+  IGNORED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  INVITE
+  APPROVE
+  REJECT
+  IMPORT
+  EXPORT
+}
+
+// ─────────────────────────── Users & Auth ───────────────────────────
+
+model User {
+  id               String     @id @default(uuid())
+  employeeId       String?    @unique
+  name             String
+  email            String     @unique
+  passwordHash     String?
+  role             Role       @default(EMPLOYEE)
+  status           UserStatus @default(ACTIVE)
+  department       String?
+  designation      String?
+  country          String?
+  timezone         String?    @default("UTC")
+  avatarUrl        String?
+  reportingToId    String?
+  reportingTo      User?      @relation("Reporting", fields: [reportingToId], references: [id], onDelete: SetNull)
+  reports          User[]     @relation("Reporting")
+  dashboardWidgets Json?      // per-user widget visibility preferences
+  themePreference  String?    @default("system")
+  language         String?    @default("en")
+  twoFactorEnabled Boolean    @default(false)
+  lastLoginAt      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  managedProjects    Project[]        @relation("ProjectManager")
+  projectMemberships ProjectMember[]
+  ownedEntities      Entity[]         @relation("EntityOwner")
+  managedTeams       Team[]           @relation("TeamManager")
+  teamMemberships    TeamMember[]
+  assignedTasks      Task[]           @relation("TaskAssignee")
+  reportedTasks      Task[]           @relation("TaskReporter")
+  createdTasks       Task[]           @relation("TaskCreator")
+  approvedTasks      TaskApproval[]   @relation("Approver")
+  comments           Comment[]
+  attachments        Attachment[]
+  timeLogs           TimeLog[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  sentInvitations    Invitation[]     @relation("Inviter")
+  apiKeys            ApiKey[]
+}
+
+model Invitation {
+  id          String     @id @default(uuid())
+  email       String
+  name        String?
+  role        Role       @default(EMPLOYEE)
+  department  String?
+  designation String?
+  token       String     @unique @default(uuid())
+  invitedById String
+  invitedBy   User       @relation("Inviter", fields: [invitedById], references: [id], onDelete: Cascade)
+  projectIds  String[]   @default([])
+  accepted    Boolean    @default(false)
+  expiresAt   DateTime
+  createdAt   DateTime   @default(now())
+
+  @@index([email])
+}
+
+// ─────────────────────────── Projects ───────────────────────────
+
+model Project {
+  id                 String          @id @default(uuid())
+  name               String
+  code               String          @unique
+  customerName       String?
+  client             String?
+  country            String?
+  state              String?
+  city               String?
+  startDate          DateTime?
+  endDate            DateTime?
+  managerId          String?
+  manager            User?           @relation("ProjectManager", fields: [managerId], references: [id], onDelete: SetNull)
+  status             ProjectStatus   @default(PLANNING)
+  type               String?         // e.g. Implementation, Support, Migration
+  priority           ProjectPriority @default(MEDIUM)
+  budget             Decimal?        @db.Decimal(14, 2)
+  currency           String?         @default("USD")
+  progress           Int             @default(0) // auto-calculated: completedTasks / totalTasks * 100
+  description        String?
+  color              String?         @default("#6366f1")
+  logoUrl            String?
+  modulesIncluded    String[]        @default([])
+  departments        String[]        @default([])
+  tags               String[]        @default([])
+  notes              String?
+  autoGenerateTasks  Boolean         @default(true)
+  createdById        String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  members     ProjectMember[]
+  entities    Entity[]
+  tasks       Task[]
+  milestones  Milestone[]
+  attachments Attachment[]
+  teams       Team[]
+
+  @@unique([name])
+  @@index([status])
+  @@index([managerId])
+}
+
+model ProjectMember {
+  id         String  @id @default(uuid())
+  projectId  String
+  project    Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // per-project permissions
+  canView    Boolean @default(true)
+  canEdit    Boolean @default(false)
+  canDelete  Boolean @default(false)
+  canCreate  Boolean @default(true)  // create tasks
+  canUpload  Boolean @default(true)  // upload documents
+  canApprove Boolean @default(false) // approve tasks
+  addedAt    DateTime @default(now())
+
+  @@unique([projectId, userId])
+}
+
+model Milestone {
+  id          String    @id @default(uuid())
+  projectId   String
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  dueDate     DateTime?
+  completed   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+
+  tasks Task[]
+}
+
+// ─────────────────────────── Entities ───────────────────────────
+
+model Entity {
+  id          String       @id @default(uuid())
+  projectId   String
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String
+  code        String
+  country     String?
+  timezone    String?
+  currency    String?
+  language    String?
+  startDate   DateTime?
+  endDate     DateTime?
+  status      EntityStatus @default(ACTIVE)
+  ownerId     String?
+  owner       User?        @relation("EntityOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  description String?
+  visibleTo   String[]     @default([]) // user ids; empty = inherits project visibility
+  notes       String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  tasks       Task[]
+  attachments Attachment[]
+
+  @@unique([projectId, name])
+  @@unique([projectId, code])
+}
+
+// ─────────────────────────── Teams ───────────────────────────
+
+model Team {
+  id          String       @id @default(uuid())
+  name        String       @unique
+  description String?
+  managerId   String?
+  manager     User?        @relation("TeamManager", fields: [managerId], references: [id], onDelete: SetNull)
+  projectId   String?
+  project     Project?     @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  status      String       @default("ACTIVE")
+  color       String?      @default("#0ea5e9")
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  members TeamMember[]
+  tasks   Task[]       @relation("TeamTasks")
+}
+
+model TeamMember {
+  id       String   @id @default(uuid())
+  teamId   String
+  team     Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isLead   Boolean  @default(false)
+  joinedAt DateTime @default(now())
+
+  @@unique([teamId, userId])
+}
+
+// ─────────────────────────── Tasks ───────────────────────────
+
+model Task {
+  id               String         @id @default(uuid())
+  taskNumber       Int            @unique @default(autoincrement()) // human readable: TF-{taskNumber}
+  title            String
+  description      String?
+  projectId        String?
+  project          Project?       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  entityId         String?
+  entity           Entity?        @relation(fields: [entityId], references: [id], onDelete: SetNull)
+  teamId           String?        // team task — visible to all team members
+  team             Team?          @relation("TeamTasks", fields: [teamId], references: [id], onDelete: SetNull)
+  module           String?
+  sprint           String?
+  type             TaskType       @default(TASK)
+  milestoneId      String?
+  milestone        Milestone?     @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  parentId         String?
+  parent           Task?          @relation("Subtasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks         Task[]         @relation("Subtasks")
+  assigneeId       String?
+  assignee         User?          @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporterId       String?
+  reporter         User?          @relation("TaskReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  createdById      String?
+  createdBy        User?          @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  startDate        DateTime?
+  dueDate          DateTime?
+  estimatedHours   Float?
+  actualHours      Float?         @default(0)
+  priority         TaskPriority   @default(MEDIUM)
+  status           TaskStatus     @default(NEW)
+  source           TaskSource     @default(MANUAL)
+  tags             String[]       @default([])
+  completionPct    Int            @default(0)
+  approvalRequired Boolean        @default(false)
+  recurrence       RecurrenceRule @default(NONE)
+  reminderAt       DateTime?
+  archived         Boolean        @default(false)
+  completedAt      DateTime?
+  // linkage back to source conversation (email / Teams)
+  sourceRef        Json?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  checklist    ChecklistItem[]
+  comments     Comment[]
+  attachments  Attachment[]
+  timeLogs     TimeLog[]
+  approvals    TaskApproval[]
+  dependsOn    TaskDependency[] @relation("Blocked")
+  blocking     TaskDependency[] @relation("Blocker")
+
+  @@index([projectId, status])
+  @@index([assigneeId, status])
+  @@index([teamId])
+  @@index([dueDate])
+}
+
+model TaskDependency {
+  id        String @id @default(uuid())
+  taskId    String // the blocked task
+  task      Task   @relation("Blocked", fields: [taskId], references: [id], onDelete: Cascade)
+  blockerId String // must finish first
+  blocker   Task   @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, blockerId])
+}
+
+model ChecklistItem {
+  id        String   @id @default(uuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  title     String
+  done      Boolean  @default(false)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  mentions  String[] @default([]) // mentioned user ids
+  reactions Json?    // { "👍": ["userId", ...] }
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Attachment {
+  id           String   @id @default(uuid())
+  fileName     String
+  originalName String
+  mimeType     String
+  size         Int
+  url          String
+  version      Int      @default(1)
+  taskId       String?
+  task         Task?    @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  projectId    String?
+  project      Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  entityId     String?
+  entity       Entity?  @relation(fields: [entityId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+}
+
+model TimeLog {
+  id        String    @id @default(uuid())
+  taskId    String
+  task      Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startedAt DateTime
+  endedAt   DateTime?
+  hours     Float?
+  note      String?
+  createdAt DateTime  @default(now())
+}
+
+model TaskApproval {
+  id         String   @id @default(uuid())
+  taskId     String
+  task       Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  approverId String
+  approver   User     @relation("Approver", fields: [approverId], references: [id], onDelete: Cascade)
+  approved   Boolean
+  note       String?
+  createdAt  DateTime @default(now())
+}
+
+// ─────────────────────── Templates & Automation ───────────────────────
+
+model TaskTemplate {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  isDefault   Boolean  @default(false) // applied automatically when a project is created
+  createdAt   DateTime @default(now())
+
+  items TaskTemplateItem[]
+}
+
+model TaskTemplateItem {
+  id             String       @id @default(uuid())
+  templateId     String
+  template       TaskTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  title          String
+  description    String?
+  order          Int          @default(0)
+  offsetDays     Int          @default(0) // due date offset from project start
+  durationDays   Int          @default(5)
+  priority       TaskPriority @default(MEDIUM)
+  estimatedHours Float?
+}
+
+// ───────────────── Integrations (Outlook / Teams) ─────────────────
+
+model IntegrationConfig {
+  id        String   @id @default(uuid())
+  provider  String   @unique // "outlook" | "teams" | "azure-ad"
+  enabled   Boolean  @default(false)
+  config    Json?    // tenant id, client id, webhook secrets etc.
+  updatedAt DateTime @updatedAt
+}
+
+// Task suggestions detected in emails / Teams messages
+model TaskSuggestion {
+  id             String           @id @default(uuid())
+  source         SuggestionSource
+  status         SuggestionStatus @default(PENDING)
+  subject        String
+  body           String?
+  sender         String?
+  recipients     String[]         @default([])
+  receivedAt     DateTime         @default(now())
+  detectedKeywords String[]       @default([])
+  // possible new client / module detected in the message
+  detectedClient String?
+  detectedModule String?
+  sourceRef      Json?            // messageId, conversationId, weblink
+  createdTaskId  String?
+  createdAt      DateTime         @default(now())
+}
+
+// ─────────────────────────── Notifications ───────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  body      String?
+  link      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId, read])
+}
+
+// ─────────────────────────── Audit ───────────────────────────
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  userId     String?
+  user       User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     AuditAction
+  entityType String      // "Project" | "Task" | "User" ...
+  entityId   String?
+  entityName String?
+  oldValue   Json?
+  newValue   Json?
+  ipAddress  String?
+  createdAt  DateTime    @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────── Settings ───────────────────────────
+
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model Holiday {
+  id      String   @id @default(uuid())
+  name    String
+  date    DateTime
+  country String?
+}
+
+model ApiKey {
+  id         String    @id @default(uuid())
+  name       String
+  keyHash    String    @unique
+  prefix     String
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lastUsedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
