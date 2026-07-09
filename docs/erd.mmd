@@ -1,0 +1,75 @@
+erDiagram
+  TENANT ||--o{ USER : has
+  TENANT ||--o{ PROJECT : has
+  TENANT ||--o{ TEAM : has
+  TENANT ||--o{ TASK : has
+  TENANT ||--o{ NOTIFICATION : has
+  TENANT ||--o{ INTEGRATION : has
+  TENANT ||--o{ AUDIT_LOG : has
+
+  USER ||--o{ USER : manages
+  USER ||--o{ PROJECT_MEMBER : assigned
+  USER ||--o{ TEAM_MEMBER : member
+  USER ||--o{ TASK : assignee
+  USER ||--o{ TASK : reporter
+  USER ||--o{ TASK : creator
+
+  PROJECT ||--o{ ENTITY : contains
+  PROJECT ||--o{ TASK : includes
+  PROJECT ||--o{ PROJECT_MEMBER : grants
+  PROJECT ||--o{ DELIVERABLE : has
+  PROJECT ||--o{ MILESTONE : has
+
+  ENTITY ||--o{ TASK : owns
+  TEAM ||--o{ TEAM_MEMBER : has
+  TEAM ||--o{ TASK : visible
+
+  TASK ||--o{ TASK : parent_of
+  TASK ||--o{ TASK_COMMENT : has
+  TASK ||--o{ TASK_ACTIVITY : logs
+  TASK ||--o{ TASK_APPROVAL : needs
+  TASK ||--o{ LINKED_COMMUNICATION : linked
+
+  NOTIFICATION ||--o{ NOTIFICATION_USER : delivered_to
+
+  TENANT {
+    string id PK
+    string code UK
+    string name
+  }
+  USER {
+    string id PK
+    string tenantId FK
+    string email
+    string role
+    string reportingManagerId FK
+  }
+  PROJECT {
+    string id PK
+    string tenantId FK
+    string name
+    string code
+    string status
+    float progressPercent
+  }
+  ENTITY {
+    string id PK
+    string projectId FK
+    string name
+    string code
+  }
+  TEAM {
+    string id PK
+    string tenantId FK
+    string name
+  }
+  TASK {
+    string id PK
+    string taskNo UK
+    string tenantId FK
+    string title
+    string status
+    string source
+    string projectId FK
+    string assigneeId FK
+  }
