@@ -661,7 +661,7 @@ export default function Home() {
                   <p className="font-black">Automatic task creation workflow</p>
                 </div>
                 <p className="mt-2 text-sm text-indigo-100">
-                  Create Project -> Generate predefined implementation tasks -> Assign owner -> Notify team -> Track approval history.
+                  Create Project {"->"} Generate predefined implementation tasks {"->"} Assign owner {"->"} Notify team {"->"} Track approval history.
                 </p>
               </div>
             </article>
