@@ -1,0 +1,32 @@
+{
+  "name": "tms",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Enterprise Centralized Task Management System",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,magenta \"npm run dev -w @tms/api\" \"npm run dev -w @tms/web\"",
+    "dev:api": "npm run dev -w @tms/api",
+    "dev:web": "npm run dev -w @tms/web",
+    "build": "npm run build -w @tms/shared && npm run build -w @tms/api && npm run build -w @tms/web",
+    "build:api": "npm run build -w @tms/api",
+    "build:web": "npm run build -w @tms/web",
+    "db:generate": "npm run prisma:generate -w @tms/api",
+    "db:migrate": "npm run prisma:migrate -w @tms/api",
+    "db:seed": "npm run prisma:seed -w @tms/api",
+    "db:studio": "npm run prisma:studio -w @tms/api",
+    "lint": "npm run lint -w @tms/api && npm run lint -w @tms/web",
+    "start:api": "npm run start:prod -w @tms/api",
+    "start:web": "npm run start -w @tms/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
