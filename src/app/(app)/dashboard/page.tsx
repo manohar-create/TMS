@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   FolderKanban, Activity, AlertTriangle, CheckCircle2, ListTodo,
-  Clock, CalendarClock, Flame, TrendingUp, Users2, User, Loader2,
+  Clock, CalendarClock, Flame, Users2, User, Loader2,
 } from "lucide-react";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell,
@@ -31,9 +31,8 @@ interface DashboardData {
 
 const PIE_COLORS = ["#ef4444", "#f97316", "#3b82f6", "#94a3b8", "#8b5cf6", "#10b981"];
 
-const ALL_WIDGETS = [
-  "stats", "projectProgress", "priority", "monthly", "status", "country", "activities", "deadlines",
-] as const;
+type WidgetKey =
+  | "stats" | "projectProgress" | "priority" | "monthly" | "status" | "country" | "activities" | "deadlines";
 
 function useClock() {
   const [now, setNow] = React.useState<Date | null>(null);
@@ -83,7 +82,7 @@ export default function DashboardPage() {
     })();
   }, []);
 
-  const show = (w: (typeof ALL_WIDGETS)[number]) => widgets[w] !== false;
+  const show = (w: WidgetKey) => widgets[w] !== false;
 
   const greeting = React.useMemo(() => {
     const h = now?.getHours() ?? 9;

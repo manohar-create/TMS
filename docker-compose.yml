@@ -1,0 +1,38 @@
+# Production-style deployment with PostgreSQL.
+# Before running, set the datasource provider to "postgresql" in
+# prisma/schema.prisma, then: docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tms
+      POSTGRES_PASSWORD: tms
+      POSTGRES_DB: tms
+    ports:
+      - "5432:5432"
+    volumes:
+      - tms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tms"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://tms:tms@db:5432/tms?schema=public"
+      JWT_SECRET: "change-me-to-a-long-random-string"
+      NODE_ENV: "production"
+    ports:
+      - "3000:3000"
+    # On first boot, sync the schema and seed demo data.
+    command: sh -c "npx prisma db push && npx tsx prisma/seed.ts && npm run start"
+
+volumes:
+  tms_pgdata:

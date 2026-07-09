@@ -30,8 +30,9 @@ export function Avatar({
   className?: string;
 }) {
   if (src) {
-    // eslint-disable-next-line @next/next/no-img-element
     return (
+      // Avatars use arbitrary remote/data URLs, so a plain img is intentional.
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
         alt={name ?? "avatar"}

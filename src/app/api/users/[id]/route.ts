@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { ok, fail, handle, requireUser, requireCapability, logActivity } from "@/lib/api";
+import { ok, fail, handle, requireCapability, logActivity } from "@/lib/api";
 import { ROLES } from "@/lib/enums";
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
