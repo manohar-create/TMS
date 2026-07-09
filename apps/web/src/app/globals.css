@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 20% 99%;
+    --foreground: 224 20% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 20% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 20% 12%;
+    --primary: 243 75% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 20% 96%;
+    --secondary-foreground: 224 20% 20%;
+    --muted: 240 15% 95%;
+    --muted-foreground: 224 10% 46%;
+    --accent: 243 75% 96%;
+    --accent-foreground: 243 75% 40%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 60% 40%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 30 40% 15%;
+    --border: 240 15% 90%;
+    --input: 240 15% 88%;
+    --ring: 243 75% 59%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 224 25% 8%;
+    --foreground: 220 20% 94%;
+    --card: 224 22% 11%;
+    --card-foreground: 220 20% 94%;
+    --popover: 224 22% 11%;
+    --popover-foreground: 220 20% 94%;
+    --primary: 243 82% 68%;
+    --primary-foreground: 224 30% 8%;
+    --secondary: 224 18% 16%;
+    --secondary-foreground: 220 15% 90%;
+    --muted: 224 18% 15%;
+    --muted-foreground: 220 10% 62%;
+    --accent: 243 40% 20%;
+    --accent-foreground: 243 82% 82%;
+    --destructive: 0 65% 55%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 55% 45%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 85% 55%;
+    --warning-foreground: 30 40% 12%;
+    --border: 224 18% 18%;
+    --input: 224 18% 20%;
+    --ring: 243 82% 68%;
+    --radius: 0.75rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--muted-foreground) / 0.3);
+    border-radius: 999px;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .search-row {
+    @apply block rounded-md px-2 py-1.5 text-sm hover:bg-accent;
+  }
+}

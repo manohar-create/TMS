@@ -1,0 +1,19 @@
+{
+  "name": "taskflow-enterprise",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TaskFlow - Enterprise Centralized Task Management System",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "pnpm --filter @taskflow/api dev",
+    "dev:web": "pnpm --filter @taskflow/web dev",
+    "build": "pnpm -r build",
+    "db:generate": "pnpm --filter @taskflow/database generate",
+    "db:migrate": "pnpm --filter @taskflow/database migrate",
+    "db:seed": "pnpm --filter @taskflow/database seed"
+  },
+  "packageManager": "pnpm@11.10.0"
+}
